@@ -11,6 +11,7 @@ Arbeitsnotizen. Er wird **nie** in einen anderen Branch gemergt und **nie** an `
 | `CLAUDE.md` | Einstieg für Claude Code |
 | `docs/branching.md` | Branch-Strategie: Fork, Upstream, Feature-Branches |
 | `docs/immich.md` | Konzept und Stand der Immich-Integration |
+| `tools/immich_check/` | Test der Immich-Anbindung gegen ein echtes Immich, ohne Gerät (`docs/immich.md`) |
 | `setup.ps1` | Richtet einen lokalen Klon ein (Worktree, Ausschlüsse, Schutz-Hook) |
 
 ## Einrichtung in einem lokalen Klon

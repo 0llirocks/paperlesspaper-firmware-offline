@@ -62,7 +62,12 @@ Auflösung.
 
 1. Host-Unit-Tests (PlatformIO `native`) für das reine C++-Modul (`src/immich.h`): JSON bauen
    und lesen, Album gewichten, Album-Liste prüfen.
-2. Gegen das echte Immich des Nutzers: Skript mit denselben Aufrufen wie die Firmware.
+2. Gegen das echte Immich des Nutzers: `tools/immich_check/` (dieser Branch). `immich_check.py`
+   macht die HTTP-Aufrufe wie `loadImageFromImmich()`; alles ohne Netz (Bodies, `parseAssets`,
+   `chooseAsset`, `pickWeighted`) läuft im echten `src/immich.cpp`, für den Mac gebaut als
+   `immich_cli`. Zugang in `.immich.env` im Repo-Wurzelordner (`IMMICH_URL`, `IMMICH_API_KEY`,
+   `IMMICH_ALBUM_IDS`), **nicht** `.env`: `set_env.py` kompiliert jede Zeile von `.env` als Define
+   in die Firmware. Aufruf: `.venv/bin/python .claude-local/tools/immich_check/immich_check.py`.
 3. `webtest/` mit `simdevice.py`, `test_consistency.py`.
 4. Hardware: HIL-Pipeline upstream bzw. eigenes Display.
 
@@ -73,12 +78,31 @@ Branch `feature/immich` (Basis `upstream/dev` e8ba2ee), Commit 89013f0, 2026-11-
 - [x] Firmware (`src/immich.*`, `src/main.cpp`, `src/types.h`)
 - [x] Web-UI (`DeviceBleInterface.js`, `app.js`, `index.html`, `styles.css`)
 - [x] Simulator, Konsistenz-Test, Web-Test `test_save_immich_settings`, HIL-Settings, README
-- [x] Unit-Tests geschrieben (`test/test_immich`, `[env:native]`)
-- [ ] **Nichts davon kompiliert oder ausgeführt** – Werkzeuge fehlen noch:
-  `pio run -e epd7`, `pio run -e epd13`, `pio test -e native`,
-  `cd web; npm ci; npm run build`, `python -m pytest webtest`
-- [ ] Test gegen das echte Immich des Nutzers
+- [x] Unit-Tests geschrieben (`test/test_immich`, `test/test_raster`, `[env:native]`)
+- [x] Ausgeführt am 2026-11-29 auf dem Mac (Stand bd7a693 + ff5f4dd):
+  - `pio test -e native`: 15/15 (erst nach ff5f4dd, siehe unten)
+  - `pio run -e epd7`: RAM 43,0 %, Flash 92,7 %; `epd13`: RAM 67,7 %, Flash 94,0 %; keine
+    Warnungen in `src/`. Gegenüber `upstream/dev`: Flash ca. +20 KB, RAM +64 B (epd7) bzw.
+    +4,8 KB (epd13)
+  - `npm ci; npm run build` (Node 26 statt 20 wie in der CI) und `pytest webtest`: 136/136
+- [x] Test gegen das echte Immich des Nutzers (3.4.2, 2 Alben): 8/8, siehe unten
 - [ ] Hardware (eigenes Display / HIL upstream)
+- [ ] CI: `pio test -e native` läuft in keinem Workflow (`hil-test.yml` hat nur Build, Web-Test,
+  HIL) und steht nicht in der README. Ein eigener Job wurde angeboten, der Nutzer wollte ihn
+  vorerst nicht. Kein Workflow läuft bei Pull Requests (`deploy.yml` nur bei Push auf
+  `main`/`dev`).
+
+Ergebnis gegen Immich 3.4.2 (2026-11-29):
+- Neue Suche (`filter.albumIds.any`) geht; Antwort für 10 Bilder ca. 8 KB (Grenze 24 KB).
+- Alte Suche (flache Felder) wird von 3.4.2 auch noch angenommen. Ohne `asset.statistics`
+  antwortet `/api/search/statistics` mit 403; die Firmware lost das Album dann gleichverteilt.
+  **Ab Immich 3.2 reichen `asset.read` und `asset.view`.**
+- Falscher Key → 401. Alle Bilder hatten `width`/`height`.
+- Vorschau: JPEG baseline, aber **1920×1440** (Server nicht auf Standard 1440), 215–556 KB.
+  Ob der ESP32 das schnell genug dekodiert/skaliert, nur am Gerät prüfbar; sonst Vorschau
+  in Immich auf 1440 stellen.
+- macOS: ein selbst gebautes Python (pyenv) bekommt bis zur Freigabe „Lokales Netzwerk“
+  `No route to host` für LAN-Adressen, `curl` nicht.
 
 Nachtrag Commit 2fee94b (Orientierung):
 - Immich kann nicht nach Format suchen (`SearchFilter` hat kein width/height). Das Gerät holt 10
@@ -108,7 +132,8 @@ Nachtrag (Lagesensor, Wunsch des Nutzers: automatisch über den Sensor):
   (`isOrientUpdate` wird nirgends ausgewertet – schon vorher so).
 
 Offene Punkte:
-- `[env:native]` erbt aus `[env]`; ob die leeren Overrides (`framework =`, `board =`) in
-  PlatformIO greifen, beim ersten `pio test -e native` prüfen.
+- ~~`[env:native]` erbt aus `[env]`~~: die leeren Overrides greifen nicht (`BoardConfig: Board
+  is not defined`). Behoben in ff5f4dd: gemeinsame ESP32-Einstellungen in `[esp32]`,
+  `epd7`/`epd13` mit `extends = esp32`, in `platformio.ini` und `deploy/platformio.ini`.
 - Bildzählung bei mehreren Alben kostet pro Aufwachen einen Request je Album; ggf. später
   in RTC-Speicher cachen.

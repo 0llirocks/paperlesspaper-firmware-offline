@@ -50,6 +50,23 @@ Limits und BLE-UUIDs stehen an mehreren Stellen und werden von
 
 ## Werkzeuge
 
-Lokal sind Python, PlatformIO, Node.js und ein Host-Compiler noch nicht installiert. Build
-(`pio run -e epd7`) und Tests (`python -m pytest webtest`) erst ausführen, wenn sie vorhanden
-sind, und im Bericht klar sagen, was ungetestet ist.
+`setup.ps1` gibt es nur für Windows. Auf dem Mac des Nutzers sind dieselben Schritte von Hand
+gemacht (upstream-Push gesperrt, `.git/info/exclude`, Verweise, `pre-push`-Hook).
+
+Mac (eingerichtet 2026-11-29):
+- Python über pyenv (`eval "$(pyenv init - zsh)"` im selben Bash-Aufruf), Version 3.14 in
+  `.python-version`. 3.11 wie in der CI baut nicht mit Homebrews `openssl@4`.
+- `.venv/` im Repo-Wurzelordner mit PlatformIO, pytest, Playwright (Chromium installiert).
+  `.python-version`, `.venv/`, `.immich.env` stehen in `.git/info/exclude`.
+- Node über nvm (v26; CI nutzt 20). Host-Compiler: Apple clang.
+
+```bash
+.venv/bin/pio test -e native
+.venv/bin/pio run -e epd7          # bzw. epd13
+(cd web && npm ci && npm run build)
+.venv/bin/python -m pytest webtest -q -p no:cacheprovider
+.venv/bin/python .claude-local/tools/immich_check/immich_check.py   # braucht .immich.env
+```
+
+Im Bericht immer klar sagen, was ungetestet ist (Display, Lagesensor, BLE mit Gerät, Deep
+Sleep, Speicher beim Bildaufbereiten).
